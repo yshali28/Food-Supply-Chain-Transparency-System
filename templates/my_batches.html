@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>My Batches</title>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css">
+</head>
+<body class="bg-light">
+
+    {% include 'navbar.html' %}
+
+    <div class="container mt-5">
+        <h2 class="mb-4 text-center">My Batches</h2>
+
+        {% if batches and batches|length > 0 %}
+        <div class="table-responsive shadow-sm rounded">
+            <table class="table table-striped align-middle">
+                <thead class="table-dark">
+                    <tr>
+                        <th>Batch ID</th>
+                        <th>Batch Code</th>
+                        <th>Product</th>
+                        <th>Quantity</th>
+                        <th>Production Date</th>
+                        <th>Expiry Date</th>
+                        <th>Status</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for batch in batches %}
+                    <tr>
+                        <td>{{ batch[0] }}</td>
+                        <td>{{ batch[1] }}</td>
+                        <td>{{ batch[2] }}</td>
+                        <td>{{ batch[3] }}</td>
+                        <td>{{ batch[4] }}</td>
+                        <td>{{ batch[5] }}</td>
+                        <td>
+                            {% if batch[6]|lower == 'spoiled' %}
+                                <span class="badge bg-danger">Spoiled</span>
+                            {% elif batch[6]|lower == 'in_transit' %}
+                                <span class="badge bg-warning text-dark">In Transit</span>
+                            {% else %}
+                                <span class="badge bg-success">{{ batch[6] }}</span>
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+            <div class="alert alert-info text-center mt-4">You haven’t added any batches yet.</div>
+        {% endif %}
+    </div>
+
+</body>
+</html>

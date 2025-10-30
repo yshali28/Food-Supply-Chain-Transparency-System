@@ -1,0 +1,203 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Dashboard</title>
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+  <style>
+    body { padding-bottom: 40px; }
+    .card-stat { min-height: 90px; }
+  </style>
+</head>
+<body class="bg-light">
+
+  <div class="container py-4">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+      <h2 class="m-0">Dashboard - Role: {{ role }}</h2>
+      <div class="btn-group">
+        <a href="{{ url_for('add_sensor_log') }}" class="btn btn-sm btn-success">Add Sensor Log</a>
+        {% if role == 'admin' %}
+          <a href="{{ url_for('recall') }}" class="btn btn-sm btn-danger">Issue Recall</a>
+        {% endif %}
+        <a href="{{ url_for('spoiled_batches') }}" class="btn btn-sm btn-warning">Spoiled Batches</a>
+        <a href="{{ url_for('add_batch') }}" class="btn btn-sm btn-primary">Add Batch</a>
+        <a href="{{ url_for('logout') }}" class="btn btn-sm btn-secondary">Logout</a>
+      </div>
+    </div>
+
+    <hr>
+
+    {# Defensive handling of stats: support dict or tuple/list or None #}
+    {% if stats is mapping %}
+      {% set total_batches = stats.get('total_batches', 0) %}
+      {% set spoiled_count = stats.get('spoiled_count', 0) %}
+      {% set recalled_count = stats.get('recalled_count', 0) %}
+    {% else %}
+      {% set total_batches = (stats[0] if stats and stats|length > 0 else 0) %}
+      {% set spoiled_count = (stats[1] if stats and stats|length > 1 else 0) %}
+      {% set recalled_count = (stats[2] if stats and stats|length > 2 else 0) %}
+    {% endif %}
+
+    <p class="mb-3"><strong>Stats:</strong>
+      Total Batches: {{ total_batches }} |
+      Spoiled: {{ spoiled_count }} |
+      Recalled: {{ recalled_count }}
+    </p>
+
+    <div class="row g-3 mb-4">
+      <div class="col-md-3">
+        <div class="card card-stat text-white bg-primary">
+          <div class="card-body">
+            <h4 class="mb-0">{{ total_batches }}</h4>
+            <small>Total Batches</small>
+          </div>
+        </div>
+      </div>
+      <div class="col-md-3">
+        <div class="card card-stat text-white bg-danger">
+          <div class="card-body">
+            <h4 class="mb-0">{{ spoiled_count }}</h4>
+            <small>Spoiled</small>
+          </div>
+        </div>
+      </div>
+      <div class="col-md-3">
+        <div class="card card-stat text-dark bg-warning">
+          <div class="card-body">
+            <h4 class="mb-0">{{ recalled_count }}</h4>
+            <small>Recalled</small>
+          </div>
+        </div>
+      </div>
+      <div class="col-md-3">
+        <div class="card card-stat text-white bg-info">
+          <div class="card-body">
+            <h4 class="mb-0">{{ batches|length if batches else 0 }}</h4>
+            <small>Shown Batches</small>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="row g-4">
+      <div class="col-lg-6">
+        <div class="card">
+          <div class="card-body">
+            <h5 class="card-title">Batch Status Overview</h5>
+            <div style="height:300px;">
+              <canvas id="batchChart" style="max-height: 300px;"></canvas>
+            </div>
+            <small class="text-muted">Legend: Remaining / Spoiled / Recalled</small>
+          </div>
+        </div>
+      </div>
+
+      <div class="col-lg-6">
+        <div class="card">
+          <div class="card-body">
+            <h5 class="card-title">Quick Actions</h5>
+            <div class="d-grid gap-2">
+              <a href="{{ url_for('traceability') }}" class="btn btn-outline-primary">Trace a Product</a>
+              <a href="{{ url_for('recall') }}" class="btn btn-outline-danger">Recall Management</a>
+              <a href="{{ url_for('add_batch') }}" class="btn btn-outline-success">Add New Batch</a>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <h4 class="mt-4">Recent Batches</h4>
+    <div class="table-responsive">
+      <table class="table table-sm table-striped table-bordered align-middle">
+        <thead class="table-dark">
+          <tr>
+            <th>ID</th>
+            <th>Batch Code</th>
+            <th>Product</th>
+            <th>Status</th>
+            <th>Quantity</th>
+            <th>Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% if batches %}
+            {% for b in batches %}
+              {% if b is mapping %}
+                {% set bid = b.get('batch_id') or b.get('BATCH_ID') or b.get('BATCHID') %}
+                {% set bcode = b.get('batch_code') or b.get('BATCH_CODE') or b.get('BATCHCODE') %}
+                {% set pname = b.get('product_name') or b.get('PRODUCT_NAME') or b.get('name') %}
+                {% set bstatus = b.get('status') or b.get('STATUS') %}
+                {% set bqty = b.get('quantity') or b.get('QUANTITY') %}
+              {% else %}
+                {% set bid = b[0] if b|length > 0 else '' %}
+                {% set bcode = b[1] if b|length > 1 else '' %}
+                {% set pname = b[2] if b|length > 2 else '' %}
+                {% set bstatus = b[3] if b|length > 3 else '' %}
+                {% set bqty = b[4] if b|length > 4 else '' %}
+              {% endif %}
+              <tr>
+                <td>{{ bid }}</td>
+                <td>{{ bcode }}</td>
+                <td>{{ pname }}</td>
+                <td>
+                  {% if bstatus %}
+                    <span class="badge {{ 'bg-danger' if (bstatus|string).lower() in ['spoiled','spoiled','spoil','spoilage'] else 'bg-success' }}">{{ bstatus }}</span>
+                  {% else %}
+                    -
+                  {% endif %}
+                </td>
+                <td>{{ bqty }}</td>
+                <td>
+                  <a href="{{ url_for('traceability') }}" class="btn btn-sm btn-outline-primary">Trace</a>
+                  <a href="{{ url_for('add_sensor_log') }}" class="btn btn-sm btn-outline-success">Add Log</a>
+                </td>
+              </tr>
+            {% endfor %}
+          {% else %}
+            <tr><td colspan="6" class="text-center">No batches found.</td></tr>
+          {% endif %}
+        </tbody>
+      </table>
+    </div>
+
+  </div> <!-- container -->
+
+  <script>
+    (function() {
+      const total = Number({{ total_batches|default(0) }});
+      const spoiled = Number({{ spoiled_count|default(0) }});
+      const recalled = Number({{ recalled_count|default(0) }});
+
+      // Remaining = total - (spoiled + recalled) but not negative
+      const remaining = Math.max(total - (spoiled + recalled), 0);
+
+      const ctx = document.getElementById('batchChart');
+      if (ctx && typeof Chart !== 'undefined') {
+        new Chart(ctx, {
+          type: 'doughnut',
+          data: {
+            labels: ['Remaining', 'Spoiled', 'Recalled'],
+            datasets: [{
+              data: [remaining, spoiled, recalled],
+              backgroundColor: ['#0d6efd', '#dc3545', '#ffc107'],
+              borderColor: '#fff',
+              borderWidth: 1
+            }]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+              legend: { position: 'bottom' },
+              title: { display: false }
+            }
+          }
+        });
+      }
+    })();
+  </script>
+
+</body>
+</html>
